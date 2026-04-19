@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JUMA ULTIMATE v2.5</title>
+    <style>
+        /* Vizual Stil */
+        body { margin: 0; background: #000; color: #00f2ff; font-family: 'Courier New', monospace; overflow: hidden; }
+        
+        .ui-layer { position: absolute; z-index: 100; padding: 25px; pointer-events: none; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
+        .ui-layer * { pointer-events: auto; }
+        
+        .glass-panel { 
+            border: 1px solid rgba(0, 242, 255, 0.4); 
+            padding: 20px; 
+            background: rgba(0, 242, 255, 0.07); 
+            border-radius: 15px; 
+            backdrop-filter: blur(12px); 
+            box-shadow: 0 0 25px rgba(0, 242, 255, 0.15); 
+        }
+
+        h1 { margin: 0; font-size: 26px; letter-spacing: 6px; text-shadow: 0 0 15px #00f2ff; font-weight: bold; }
+        .version { font-size: 12px; opacity: 0.6; letter-spacing: 1px; }
+        
+        #status { font-size: 13px; margin-top: 10px; color: #00f2ff; font-weight: bold; text-transform: uppercase; }
+        
+        /* Skanerlash chizig'i animatsiyasi */
+        .scanner-line { 
+            width: 100%; height: 3px; background: linear-gradient(to right, transparent, #00f2ff, transparent); 
+            position: absolute; top: 0; left: 0; opacity: 0.6; z-index: 50;
+            animation: scan 4s infinite ease-in-out; 
+        }
+        @keyframes scan { 0% { top: 0%; } 50% { top: 100%; } 100% { top: 0%; } }
+
+        button { 
+            background: rgba(0, 242, 255, 0.1); border: 1px solid #00f2ff; color: #00f2ff; 
+            padding: 12px 28px; cursor: pointer; font-weight: bold; transition: 0.4s; 
+            font-family: inherit; letter-spacing: 2px;
+        }
+        button:hover { background: #00f2ff; color: #000; box-shadow: 0 0 30px #00f2ff; }
+        
+        #canvas-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+    </style>
+</head>
+<body>
+
+<div class="ui-layer">
+    <div class="glass-panel">
+        <h1>JUMA <span class="version">ULTIMATE v2.5</span></h1>
+        <div id="status">Tizim yuklanmoqda...</div>
+    </div>
+    
+    <div class="glass-panel" style="width: fit-content;">
+        <button onclick="syncWithGitHub()">SINKRONIZATSIYA</button>
+    </div>
+</div>
+
+<div id="canvas-container">
+    <div class="scanner-line"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+<script>
+    // 1. Asosiy sahna sozlamalari
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    // 2. Atrof-muhit: Yorug'lik va Setka
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambientLight);
+    
+    const blueLight = new THREE.PointLight(0x00f2ff, 2, 50);
+    blueLight.position.set(5, 5, 5);
+    scene.add(blueLight);
+
+    const grid = new THREE.GridHelper(50, 50, 0x00f2ff, 0x011a1a);
+    grid.position.y = -2.5;
+    scene.add(grid);
+
+    camera.position.set(0, 1, 7);
+
+    let activeModel;
+
+    // 3. GitHub orqali modelni yuklash funksiyasi
+    function syncWithGitHub() {
+        const statusDisplay = document.getElementById('status');
+        statusDisplay.innerText = "JUMA: GitHub moduli tekshirilmoqda...";
+        
+        const loader = new THREE.GLTFLoader();
+        
+        // SIZNING GITHUB RAW LINKINGIZ
+        const rawUrl = 'https://raw.githubusercontent.com/astro20080420/Juma-3D.2.0/main/model.glb';
+
+        loader.load(rawUrl, function (gltf) {
+            // Eski modelni o'chirish
+            if (activeModel) scene.remove(activeModel);
+            
+            activeModel = gltf.scene;
+            
+            // Avtomatik markazlashtirish va o'lchamni to'g'rilash
+            const box = new THREE.Box3().setFromObject(activeModel);
+            const center = box.getCenter(new THREE.Vector3());
+            activeModel.position.sub(center);
+            
+            // Vizual effekt: Wireframe (Karkas) ko'rinishi
+            activeModel.traverse((child) => {
+                if (child.isMesh) {
+                    child.material.wireframe = true;
+                    child.material.color.set(0x00f2ff);
+                    child.material.transparent = true;
+                    child.material.opacity = 0.8;
+                }
+            });
+
+            scene.add(activeModel);
+            statusDisplay.innerText = "JUMA: 3D Geometriya stabil. Aloqa o'rnatildi.";
+        }, 
+        (xhr) => {
+            let progress = Math.round((xhr.loaded / xhr.total) * 100);
+            statusDisplay.innerText = `Yuklanmoqda: ${progress}%`;
+        },
+        (error) => {
+            statusDisplay.innerText = "XATOLIK: Fayl topilmadi! (model.glb ni tekshiring)";
+            console.error("Yuklashda xato:", error);
+        });
+    }
+
+    // 4. Animatsiya va O'ynatish
+    function renderLoop() {
+        requestAnimationFrame(renderLoop);
+        if (activeModel) {
+            activeModel.rotation.y += 0.007; // Sekin aylanish
+            activeModel.rotation.x += 0.002; 
+        }
+        renderer.render(scene, camera);
+    }
+
+    // Ekran o'lchami o'zgarganda moslashish
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderLoop();
+    syncWithGitHub(); // Sahna ochilishi bilan yuklash
+</script>
+
+</body>
+</html>
+
